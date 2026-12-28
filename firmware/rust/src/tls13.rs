@@ -146,7 +146,7 @@ struct ParsedClientHello<'a> {
 pub fn accept_client_hello(
     client_hello_record: &[u8],
     random_64: [u8; 64],
-    cert_der: &[u8],
+    cert_chain_der: &[&[u8]],
     key_raw_32: &[u8; 32],
     out: &mut [u8],
 ) -> Option<(usize, Tls13Session)> {
@@ -241,7 +241,7 @@ pub fn accept_client_hello(
     let mut server_hs = TrafficCipher::from_traffic_secret(&s_hs_traffic)?;
 
     // 4. EncryptedExtensions (HandshakeType = 8).
-    let mut hs_plain = [0_u8; 1024];
+    let mut hs_plain = [0_u8; 3600];
     let ee_len = if parsed.offers_http11_alpn {
         // Extension 0x0010 (ALPN) selecting "http/1.1"
         let ee = [
@@ -270,22 +270,33 @@ pub fn accept_client_hello(
     transcript.update(&hs_plain[..ee_len]);
     out_pos += server_hs.encrypt_record(0x16, &hs_plain[..ee_len], &mut out[out_pos..])?;
 
-    // 5. Certificate (HandshakeType = 11).
-    let cert_entry_len = 3 + cert_der.len() + 2;
-    let cert_body_len = 1 + 3 + cert_entry_len;
+    // 5. Certificate (HandshakeType = 11) — supports full chain (e.g. Leaf + Let's Encrypt Intermediate).
+    if cert_chain_der.is_empty() {
+        return None;
+    }
+    let mut entries_len = 0_usize;
+    for cert in cert_chain_der {
+        entries_len = entries_len.checked_add(3 + cert.len() + 2)?;
+    }
+    let cert_body_len = 1 + 3 + entries_len;
     if 4 + cert_body_len > hs_plain.len() {
         return None;
     }
     hs_plain[0] = 11;
     put_u24(&mut hs_plain[1..4], cert_body_len)?;
     hs_plain[4] = 0; // certificate_request_context = ""
-    put_u24(&mut hs_plain[5..8], cert_entry_len)?;
-    put_u24(&mut hs_plain[8..11], cert_der.len())?;
-    hs_plain[11..11 + cert_der.len()].copy_from_slice(cert_der);
-    let ext_off = 11 + cert_der.len();
-    hs_plain[ext_off] = 0;
-    hs_plain[ext_off + 1] = 0;
-    let cert_msg_len = ext_off + 2;
+    put_u24(&mut hs_plain[5..8], entries_len)?;
+    let mut cpos = 8_usize;
+    for cert in cert_chain_der {
+        put_u24(&mut hs_plain[cpos..cpos + 3], cert.len())?;
+        cpos += 3;
+        hs_plain[cpos..cpos + cert.len()].copy_from_slice(cert);
+        cpos += cert.len();
+        hs_plain[cpos] = 0;
+        hs_plain[cpos + 1] = 0;
+        cpos += 2;
+    }
+    let cert_msg_len = cpos;
     transcript.update(&hs_plain[..cert_msg_len]);
     out_pos += server_hs.encrypt_record(0x16, &hs_plain[..cert_msg_len], &mut out[out_pos..])?;
 
@@ -619,8 +630,11 @@ mod tests {
 
     use super::accept_client_hello;
 
-    static CERT_DER: &[u8] = include_bytes!("../../../keys/tls/server.crt.der");
-    static KEY_RAW: &[u8; 32] = include_bytes!("../../../keys/tls/server.key.raw");
+    static CERT_0: &[u8] = include_bytes!("../../../keys/tls/le-cert-0.der");
+    static CERT_1: &[u8] = include_bytes!("../../../keys/tls/le-cert-1.der");
+    static CERT_2: &[u8] = include_bytes!("../../../keys/tls/le-cert-2.der");
+    static CERT_3: &[u8] = include_bytes!("../../../keys/tls/le-cert-3.der");
+    static KEY_RAW: &[u8; 32] = include_bytes!("../../../keys/tls/le-server.key.raw");
 
     fn read_tls_record(stream: &mut TcpStream, buf: &mut [u8; 4096], used: &mut usize) -> usize {
         loop {
@@ -652,7 +666,7 @@ mod tests {
             let (flight_len, mut session) = accept_client_hello(
                 &incoming[..ch_len],
                 [0x42; 64],
-                CERT_DER,
+                &[CERT_0, CERT_1, CERT_2, CERT_3],
                 KEY_RAW,
                 &mut outgoing,
             )
@@ -702,17 +716,15 @@ mod tests {
             stream.flush().unwrap();
         });
 
-        let ca_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../keys/tls/ca.crt");
+        // Verify using the OS's real system trust store (no --cacert needed for Let's Encrypt!).
         let out = Command::new("curl")
             .args([
                 "-sS",
                 "--fail",
                 "--tlsv1.3",
-                "--cacert",
-                ca_path,
                 "--resolve",
-                &format!("mylamp.local:{port}:127.0.0.1"),
-                &format!("https://mylamp.local:{port}/hello"),
+                &format!("lan.mylamp.omd0.dev:{port}:127.0.0.1"),
+                &format!("https://lan.mylamp.omd0.dev:{port}/hello"),
             ])
             .output()
             .expect("failed to execute curl");
