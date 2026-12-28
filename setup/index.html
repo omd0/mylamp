@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172121">
+<title>MyLamp Wi-Fi Setup</title>
+<style>
+:root{color-scheme:dark}
+body{font:17px/1.5 system-ui,sans-serif;background:#172121;color:#fff5df;max-width:22rem;margin:8vh auto;padding:0 1.25rem}
+h1{font-size:1.75rem;margin:0 0 .25rem;letter-spacing:-.02em}
+p{margin:0 0 1.25rem;color:#ced9d6;font-size:.95rem}
+label{display:block;font-size:.95rem;color:#ced9d6}
+input,button{font:inherit;box-sizing:border-box;width:100%;margin:.35rem 0 1rem;padding:.65rem .75rem;border-radius:10px}
+input{background:#172121;color:#fff5df;border:1px solid #475452}
+button{border:0;background:#ffcb84;color:#172121;font-weight:700;cursor:pointer}
+button:hover{background:#ffdbab}
+button:disabled{opacity:.6;cursor:not-allowed}
+:focus-visible{outline:3px solid #fff5df;outline-offset:3px}
+output{display:block;margin-top:.5rem;color:#ffcb84;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>MyLamp</h1>
+<p>Enter your 2.4 GHz home Wi-Fi credentials to connect the lamp.</p>
+<form id="f">
+<label>Network name (SSID)<input id="s" autocomplete="off" required></label>
+<label>Password<input id="p" type="password" autocomplete="off" required></label>
+<button id="b" type="submit">Save and connect</button>
+</form>
+<output id="m" role="status" aria-live="polite"></output>
+<script>
+const e=new TextEncoder(),f=document.getElementById('f'),s=document.getElementById('s'),p=document.getElementById('p'),b=document.getElementById('b'),m=document.getElementById('m');
+const bad=a=>a.includes(0)||a.includes(10)||a.includes(13);
+f.onsubmit=async ev=>{
+  ev.preventDefault();
+  const sb=e.encode(s.value),pb=e.encode(p.value);
+  if(sb.length<1||sb.length>32||bad(sb)){m.textContent='SSID must be 1–32 UTF-8 bytes with no NUL or newline characters.';return}
+  if(pb.length<8||pb.length>63||bad(pb)){m.textContent='Password must be 8–63 UTF-8 bytes with no NUL or newline characters.';return}
+  b.disabled=true;
+  m.textContent='Saving…';
+  try{
+    const r=await fetch('/wifi',{method:'POST',headers:{'X-Setup':'1'},body:s.value+'\n'+p.value});
+    m.textContent=await r.text()||(r.ok?'Saved.':'Setup failed.');
+  }catch{
+    m.textContent='Connection lost. Check that you are connected to the lamp network.';
+  }finally{
+    b.disabled=false;
+  }
+};
+</script>
+</body>
+</html>

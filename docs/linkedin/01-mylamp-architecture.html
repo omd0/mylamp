@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, initial-scale=1.0" />
+<title>MyLamp — End-to-End IoT Architecture</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #F8FAFC;
+    color: #0F172A;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  .canvas {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    padding: 58px 72px 48px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background-color: #F8FAFC;
+    background-image:
+      radial-gradient(circle at 12% 18%, rgba(2, 132, 199, 0.06), transparent 40%),
+      radial-gradient(circle at 86% 22%, rgba(234, 88, 12, 0.06), transparent 44%),
+      radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.05), transparent 42%),
+      radial-gradient(#CBD5E1 1.1px, transparent 1.1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
+  }
+
+  .mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: #FFF7ED;
+    border: 1px solid #FDBA74;
+    color: #C2410C;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .eyebrow .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #EA580C;
+  }
+
+  h1 {
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    color: #0F172A;
+  }
+
+  .subtitle {
+    margin-top: 12px;
+    font-size: 21px;
+    font-weight: 400;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .subtitle .sep { color: #CBD5E1; }
+  .subtitle strong { color: #0F172A; font-weight: 700; }
+
+  .slide-pill {
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    font-size: 15px;
+    font-weight: 600;
+    color: #64748B;
+    letter-spacing: 0.08em;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+  .slide-pill span { color: #0F172A; font-weight: 700; }
+
+  /* Diagram stage */
+  .diagram {
+    position: relative;
+    flex: 1;
+    margin: 34px 0 24px;
+    display: grid;
+    grid-template-columns: 455px 380px 1fr;
+    gap: 56px;
+    align-items: stretch;
+  }
+
+  /* Connector SVG overlay */
+  .connectors {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Panels */
+  .panel {
+    position: relative;
+    z-index: 3;
+    border-radius: 24px;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.03);
+  }
+
+  .panel-cyan {
+    border-color: #BAE6FD;
+  }
+  .panel-cyan::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 28px; right: 28px; height: 4px;
+    background: linear-gradient(90deg, #0284C7, #0EA5E9);
+    border-radius: 0 0 6px 6px;
+  }
+
+  .panel-orange {
+    border-color: #FED7AA;
+  }
+  .panel-orange::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 32px; right: 32px; height: 4px;
+    background: linear-gradient(90deg, #EA580C, #F97316);
+    border-radius: 0 0 6px 6px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+
+  .panel-title.cyan { color: #0369A1; }
+  .panel-title.orange { color: #C2410C; }
+  .panel-title.amber { color: #B45309; }
+
+  .icon-box {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .icon-cyan { background: #E0F2FE; border: 1px solid #BAE6FD; color: #0284C7; }
+  .icon-orange { background: #FFEDD5; border: 1px solid #FED7AA; color: #EA580C; }
+  .icon-emerald { background: #D1FAE5; border: 1px solid #A7F3D0; color: #059669; }
+  .icon-amber { background: #FEF3C7; border: 1px solid #FDE68A; color: #D97706; }
+  .icon-violet { background: #EDE9FE; border: 1px solid #DDD6FE; color: #7C3AED; }
+
+  /* Left stack cards */
+  .subcard {
+    border-radius: 16px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    padding: 22px;
+  }
+
+  .subcard + .subcard { margin-top: 18px; }
+
+  .subcard-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .subcard-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0F172A;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 11px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .badge-cyan { background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; }
+  .badge-orange { background: #FFF7ED; color: #C2410C; border: 1px solid #FDBA74; }
+  .badge-emerald { background: #ECFDF5; color: #047857; border: 1px solid #6EE7B7; }
+  .badge-slate { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; }
+
+  .feature-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .feature-list li {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: 16.5px;
+    color: #334155;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .feature-list li::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #0284C7;
+    flex-shrink: 0;
+  }
+
+  .subcard-meta {
+    font-size: 15px;
+    color: #475569;
+    line-height: 1.5;
+  }
+
+  /* Middle Column: Edge + Local LAN */
+  .middle-col {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px 0;
+  }
+
+  .edge-card {
+    border-radius: 22px;
+    background: #FFFFFF;
+    border: 1.5px solid #FDE68A;
+    padding: 26px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  }
+
+  .edge-domain {
+    display: inline-block;
+    margin: 10px 0 18px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    color: #B45309;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .endpoint {
+    padding: 13px 15px;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+  }
+  .endpoint + .endpoint { margin-top: 12px; }
+
+  .endpoint-path {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0F172A;
+    margin-bottom: 5px;
+  }
+  .endpoint-desc {
+    font-size: 14px;
+    color: #475569;
+    line-height: 1.35;
+  }
+
+  .lan-pill {
+    position: relative;
+    z-index: 4;
+    align-self: center;
+    margin-bottom: 118px;
+    padding: 13px 22px;
+    border-radius: 14px;
+    background: #ECFDF5;
+    border: 1.5px solid #34D399;
+    color: #047857;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 0 0 8px #F8FAFC, 0 8px 20px rgba(16, 185, 129, 0.14);
+  }
+
+  /* Right Panel: ESP32-C3 */
+  .firmware-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 18px;
+    border-radius: 14px;
+    background: #FFF7ED;
+    border: 1px solid #FED7AA;
+    margin-bottom: 20px;
+  }
+
+  .firmware-banner-code {
+    font-size: 16px;
+    font-weight: 700;
+    color: #9A3412;
+  }
+
+  .module-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    flex: 1;
+  }
+
+  .mod-card {
+    border-radius: 18px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .mod-top {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 14px;
+  }
+
+  .mod-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: #0F172A;
+  }
+
+  .mod-body {
+    font-size: 15px;
+    color: #334155;
+    line-height: 1.5;
+  }
+
+  .mod-tags {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tag {
+    padding: 4px 10px;
+    border-radius: 7px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  /* Footer */
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 18px;
+    border-top: 1px solid #E2E8F0;
+    font-size: 15px;
+    color: #64748B;
+  }
+
+  .footer-stats {
+    display: flex;
+    gap: 28px;
+    color: #475569;
+  }
+
+  .footer-stats strong { color: #0F172A; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div>
+      <div class="eyebrow"><span class="dot"></span> System Architecture</div>
+      <h1>MyLamp — End-to-End IoT Architecture</h1>
+      <div class="subtitle">
+        <strong>ESP32-C3 (RISC-V)</strong>
+        <span class="sep">•</span>
+        <span>Pure-Rust <code class="mono" style="color:#C2410C; font-weight:700;">#![no_std]</code> + Embassy Async</span>
+        <span class="sep">•</span>
+        <span>Svelte PWA</span>
+        <span class="sep">•</span>
+        <span>Cloudflare Edge</span>
+      </div>
+    </div>
+    <div class="slide-pill mono">SLIDE <span>01</span> / 03</div>
+  </header>
+
+  <!-- MAIN DIAGRAM -->
+  <main class="diagram">
+    <!-- Crisp Vector Arrows -->
+    <svg class="connectors" viewBox="0 0 1776 730" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 1 1 L 9 5 L 1 9 z" fill="#0284C7" />
+        </marker>
+        <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M 1 1 L 9 5 L 1 9 z" fill="#059669" />
+        </marker>
+      </defs>
+
+      <!-- Left Panel <-> Cloudflare Edge -->
+      <path d="M 455 205 L 511 205" stroke="#0284C7" stroke-width="2.6" stroke-dasharray="7 6" marker-start="url(#arrow-cyan)" marker-end="url(#arrow-cyan)" />
+
+      <!-- Cloudflare Edge <-> ESP32-C3 -->
+      <path d="M 891 205 L 947 205" stroke="#0284C7" stroke-width="2.6" stroke-dasharray="7 6" marker-start="url(#arrow-cyan)" marker-end="url(#arrow-cyan)" />
+
+      <!-- Direct Local LAN HTTPS/HTTP line connecting Left Panel <-> Right Panel -->
+      <path d="M 455 568 L 947 568" stroke="#059669" stroke-width="3" marker-start="url(#arrow-emerald)" marker-end="url(#arrow-emerald)" />
+    </svg>
+
+    <!-- LEFT ZONE: WEB & CONTROL -->
+    <section class="panel panel-cyan">
+      <div class="panel-header">
+        <div class="panel-title cyan">
+          <div class="icon-box icon-cyan">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>
+            </svg>
+          </div>
+          Web &amp; Control Layer
+        </div>
+      </div>
+
+      <div class="subcard" style="flex: 1;">
+        <div class="subcard-head">
+          <div class="subcard-title">Svelte PWA</div>
+          <span class="badge badge-cyan mono">116 KB</span>
+        </div>
+        <ul class="feature-list">
+          <li>Real-time Brightness &amp; Warmth Control</li>
+          <li>12-Window Daily Schedule Engine</li>
+          <li>Fajr Sunrise Alarm &amp; Preview</li>
+          <li>Signed A/B Over-The-Air Updates</li>
+          <li>Offline-Ready Service Worker</li>
+        </ul>
+      </div>
+
+      <div class="subcard">
+        <div class="subcard-head">
+          <div class="subcard-title">AP Setup Portal</div>
+          <span class="badge badge-slate mono">192.168.4.1</span>
+        </div>
+        <div class="subcard-meta">
+          Zero-dependency single HTML page embedded in flash for instant first-time Wi-Fi provisioning &amp; recovery fallback.
+        </div>
+      </div>
+    </section>
+
+    <!-- MIDDLE ZONE: CLOUDFLARE EDGE + LAN BRIDGE -->
+    <section class="middle-col">
+      <div class="edge-card">
+        <div class="panel-title amber">
+          <div class="icon-box icon-amber">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+            </svg>
+          </div>
+          Cloudflare Worker
+        </div>
+        <div class="edge-domain mono">mylamp.omd0.dev</div>
+
+        <div class="endpoint">
+          <div class="endpoint-path mono">/api/beacon &amp; /api/discover</div>
+          <div class="endpoint-desc">Zero-config LAN IP discovery mapped by home public IP in edge cache.</div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-path mono">/api/athan/*</div>
+          <div class="endpoint-desc">Same-origin prayer times proxy eliminating browser CORS errors.</div>
+        </div>
+      </div>
+
+      <div class="lan-pill mono">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        Direct Local LAN • HTTP / HTTPS
+      </div>
+    </section>
+
+    <!-- RIGHT ZONE: ESP32-C3 RUST FIRMWARE -->
+    <section class="panel panel-orange">
+      <div class="panel-header">
+        <div class="panel-title orange">
+          <div class="icon-box icon-orange">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/>
+              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+            </svg>
+          </div>
+          ESP32-C3 Hardware + Rust Firmware
+        </div>
+        <span class="badge badge-orange mono">RISC-V • 4 MB Flash</span>
+      </div>
+
+      <div class="firmware-banner">
+        <span class="firmware-banner-code mono">Rust #![no_std] • esp-hal + esp-rtos + Embassy Async</span>
+        <span class="badge badge-emerald mono">797 KB Binary</span>
+      </div>
+
+      <div class="module-grid">
+        <!-- Module 1 -->
+        <div class="mod-card">
+          <div>
+            <div class="mod-top">
+              <div class="icon-box icon-cyan">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+              </div>
+              <div class="mod-title">Zero-Heap TLS 1.3</div>
+            </div>
+            <div class="mod-body">
+              Custom pure-Rust RFC 8446 server (<code class="mono" style="color:#0369A1; font-weight:600;">AES-128-GCM</code>, X25519, P-256) with shared static workspace.
+            </div>
+          </div>
+          <div class="mod-tags mono">
+            <span class="tag">HTTP/80</span>
+            <span class="tag">HTTPS/443</span>
+            <span class="tag">mDNS</span>
+            <span class="tag">NTP</span>
+          </div>
+        </div>
+
+        <!-- Module 2 -->
+        <div class="mod-card">
+          <div>
+            <div class="mod-top">
+              <div class="icon-box icon-emerald">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                </svg>
+              </div>
+              <div class="mod-title">Dual-Sector Flash</div>
+            </div>
+            <div class="mod-body">
+              Alternating 4 KiB generation-numbered snapshots with CRC32 verification — torn writes never corrupt settings.
+            </div>
+          </div>
+          <div class="mod-tags mono">
+            <span class="tag">CRC32</span>
+            <span class="tag">Power-Loss Safe</span>
+            <span class="tag">A/B OTA</span>
+          </div>
+        </div>
+
+        <!-- Module 3 -->
+        <div class="mod-card">
+          <div>
+            <div class="mod-top">
+              <div class="icon-box icon-orange">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+              </div>
+              <div class="mod-title">25 kHz 10-bit PWM</div>
+            </div>
+            <div class="mod-body">
+              Silent, flicker-free dual-channel Cool White (GPIO0) &amp; Warm White (GPIO1) with smooth fade transitions.
+            </div>
+          </div>
+          <div class="mod-tags mono">
+            <span class="tag">GPIO0 CW</span>
+            <span class="tag">GPIO1 WW</span>
+            <span class="tag">25 kHz</span>
+          </div>
+        </div>
+
+        <!-- Module 4 -->
+        <div class="mod-card">
+          <div>
+            <div class="mod-top">
+              <div class="icon-box icon-violet">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+                </svg>
+              </div>
+              <div class="mod-title">OLED, Touch &amp; USB</div>
+            </div>
+            <div class="mod-body">
+              Zero-dependency 0.42" 72×40 SSD1306 I2C driver, capacitive touch state machine, and USB Serial/JTAG CLI.
+            </div>
+          </div>
+          <div class="mod-tags mono">
+            <span class="tag">I2C GPIO5/6</span>
+            <span class="tag">Touch GPIO7</span>
+            <span class="tag">USB-JTAG</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="mono">MyLamp Firmware • Embedded Rust on ESP32-C3</div>
+    <div class="footer-stats mono">
+      <span>Heap: <strong>72 KB Static</strong></span>
+      <span>Safety: <strong>deny(unwrap_used)</strong></span>
+      <span>Tests: <strong>Host cargo test</strong></span>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>

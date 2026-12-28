@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "esp32": {
+      "type": "stdio",
+      "command": "/bin/bash",
+      "args": ["tools/esp32-mcp.sh"],
+      "env": { "ESPPORT": "/dev/ttyACM0" }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+CompileFlags:
+    CompilationDatabase: build-device
+    BuiltinHeaders: QueryDriver
+    Remove: [-f*, -m*]
