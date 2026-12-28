@@ -7,11 +7,8 @@ use mylamp::tls13::{TrafficCipher, accept_client_hello};
 /// Public PEM Root CA certificate served at `GET /ca.crt` so users can trust `https://mylamp.local/`.
 pub static CA_CRT_PEM: &[u8] = include_bytes!("../../../keys/tls/ca.crt");
 
-static SERVER_CERT_0: &[u8] = include_bytes!("../../../keys/tls/le-cert-0.der");
-static SERVER_CERT_1: &[u8] = include_bytes!("../../../keys/tls/le-cert-1.der");
-static SERVER_CERT_2: &[u8] = include_bytes!("../../../keys/tls/le-cert-2.der");
-static SERVER_CERT_3: &[u8] = include_bytes!("../../../keys/tls/le-cert-3.der");
-static SERVER_KEY_RAW: &[u8; 32] = include_bytes!("../../../keys/tls/le-server.key.raw");
+static SERVER_CERT_DER: &[u8] = include_bytes!("../../../keys/tls/server.crt.der");
+static SERVER_KEY_RAW: &[u8; 32] = include_bytes!("../../../keys/tls/server.key.raw");
 
 /// Complete a TLS 1.3 handshake on `socket`, decrypt one HTTP/1.1 request into `req_buf`,
 /// stream the encrypted HTTP response in 1 KB chunks, and send `close_notify`.
@@ -35,7 +32,7 @@ pub async fn serve_https_connection(
     let Some((flight_len, mut session)) = accept_client_hello(
         &incoming[..ch_rec_len],
         random_64,
-        &[SERVER_CERT_0, SERVER_CERT_1, SERVER_CERT_2, SERVER_CERT_3],
+        SERVER_CERT_DER,
         SERVER_KEY_RAW,
         outgoing,
     ) else {

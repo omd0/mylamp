@@ -305,18 +305,21 @@
         list.push(base);
       }
     };
-    if (isLocalHost && isSecure) {
+    if (isLocalHost) {
       add('');
     }
-    if (activeHost && activeHost.startsWith('https://')) {
+    if (activeHost && (activeHost.startsWith('http://') || activeHost.startsWith('https://'))) {
       add(activeHost);
     }
-    // Primary: globally trusted Let's Encrypt TLS 1.3 directly on the ESP32-C3 LAN IP.
-    add('https://lan.mylamp.omd0.dev');
-    if (lampIp && /^(\d{1,3}\.){3}\d{1,3}$/.test(lampIp)) {
-      add(`https://${lampIp}`);
+    const localProtos = window.location.protocol === 'https:'
+      ? (isLocalHost ? ['https:'] : ['http:', 'https:'])
+      : ['http:'];
+    for (const proto of localProtos) {
+      if (lampIp && /^(\d{1,3}\.){3}\d{1,3}$/.test(lampIp)) {
+        add(`${proto}//${lampIp}`);
+      }
+      add(`${proto}//mylamp.local`);
     }
-    add('https://mylamp.local');
     return list;
   }
 
