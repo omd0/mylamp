@@ -1,24 +1,50 @@
-# MyLamp — ESP32-C3 Smart Lamp in Pure-Rust `#![no_std]` + Embassy
+# MyLamp — Bare-Metal Embedded Rust (`#![no_std]` + Embassy) on ESP32-C3
 
-An end-to-end smart desk lamp powered by an **ESP32-C3 (RISC-V)** running **pure-Rust `#![no_std]` firmware (`esp-hal` + `embassy`)**, paired with a **116 KB Svelte 5 PWA**, a zero-dependency **AP Setup Portal**, and a **Cloudflare Worker** for zero-config LAN auto-discovery and prayer times.
+Production bare-metal **Embedded Rust** firmware for an **ESP32-C3 (RISC-V)** smart desk lamp built on **`esp-hal 1.3`**, **`esp-rtos`**, and **Embassy async** — with zero FreeRTOS runtime, zero C SDK dependencies, and a custom **zero-heap pure-Rust RFC 8446 TLS 1.3** server.
 
-Originally prototyped in C with **ESP-IDF v6.1.1** (`old_framework/`), the firmware was rewritten in **Rust + Embassy** (`firmware/rust/`) — resulting in a **17% smaller flash binary with 5× more features**, **60× less build configuration**, **25 kHz flicker-free PWM**, a **custom zero-heap RFC 8446 TLS 1.3 server**, and drastically faster AI-assisted development cycles.
+Originally prototyped in C with **ESP-IDF v6.1.1** (`old_framework/`), rewriting the firmware in **Rust `#![no_std]`** (`firmware/rust/`) produced a **17% smaller flash binary with 5× more features**, **60× less build configuration**, **25 kHz flicker-free PWM**, and dramatically faster AI-assisted development cycles.
 
 ---
 
-## System Architecture
+## System Architecture (End-to-End)
 
 ![MyLamp End-to-End IoT Architecture](docs/linkedin/01-mylamp-architecture.png)
 
-### Components
+### Embedded Rust Firmware Highlights (`firmware/rust/`)
 
-| Component | Stack | Purpose |
+- **Bare-Metal Async (`#![no_std]`):** Built directly on `esp-hal`, `esp-rtos`, `embassy-executor`, and `embassy-net` (smoltcp) — cooperative state-machine tasks with a bounded **72 KB** static heap and zero FreeRTOS task stack overhead.
+- **Zero-Heap Pure-Rust TLS 1.3 (`tls13.rs`, `tls.rs`):** Custom RFC 8446 server (`TLS_AES_128_GCM_SHA256`, X25519, P-256 ECDSA) running on fixed static buffers over `HTTP/80` and `HTTPS/443`.
+- **25 kHz 10-bit Dual-Channel PWM (`main.rs`):** Silent, flicker-free Cool White (`GPIO0`) and Warm White (`GPIO1`) LED control with smooth fade transitions.
+- **Power-Loss-Safe Dual-Sector Flash (`record.rs`, `storage.rs`):** Alternating 4 KiB generation-numbered snapshots with CRC32 verification so torn writes never corrupt stored schedules or credentials, plus A/B OTA rollback confirmation.
+- **Zero-Dependency Peripherals (`oled.rs`, `touch.rs`):** Custom I2C driver for the onboard 0.42" 72×40 SSD1306 OLED (`GPIO5`/`GPIO6`), capacitive touch state machine (`GPIO7`), and USB Serial/JTAG CLI (`GPIO18`/`GPIO19`).
+- **Host-Testable Core (`lib.rs`, `schedule.rs`, `settings.rs`):** Hardware-independent logic (12-window daily schedules, overnight wrap, Fajr sunrise alarm, touch FSM, PWM math, TLS 1.3) runs `cargo test` on the host in milliseconds.
+
+---
+
+## Hardware Wiring & Pinout
+
+![ESP32-C3 Hardware Wiring & Pinout](docs/linkedin/04-hardware-wiring.png)
+
+| Peripheral | GPIO | Details |
 | :--- | :--- | :--- |
-| **`firmware/rust/`** | Rust `#![no_std]`, `esp-hal 1.3`, `esp-rtos`, `embassy-net` | Production ESP32-C3 firmware: 25 kHz dual-channel PWM, pure-Rust zero-heap TLS 1.3 (`HTTP/80` + `HTTPS/443`), mDNS (`mylamp.local`), incremental NTP, dual-sector CRC32 flash storage, A/B OTA, SSD1306 OLED, capacitive touch, daily schedules, and Fajr sunrise alarm. |
-| **`pwa/`** | Svelte 5, Vite | Standalone 116 KB Progressive Web App for real-time brightness/warmth control, 12-window daily schedules, Fajr alarm, and OTA updates. |
-| **`setup/`** | Vanilla HTML/CSS/JS | Zero-dependency single-page Wi-Fi provisioning portal served directly from flash in AP mode (`192.168.4.1`). |
-| **`worker/`** | Cloudflare Workers | Edge bridge (`mylamp.omd0.dev`) providing `/api/beacon` & `/api/discover` for zero-config LAN IP discovery, plus `/api/athan/*` same-origin prayer times proxy. |
-| **`old_framework/`** | C, ESP-IDF v6.1.1, FreeRTOS | Legacy C implementation kept for hardware reference and benchmark comparison. |
+| **Cool White (CW) LED PWM** | `GPIO0` → `R7` | 25 kHz, 10-bit LEDC Channel 0 (moved from GPIO5) |
+| **Warm White (WW) LED PWM** | `GPIO1` → `R8` | 25 kHz, 10-bit LEDC Channel 1 (moved from GPIO4) |
+| **0.42" 72×40 SSD1306 OLED** | `GPIO5` (SDA), `GPIO6` (SCL) | I2C address `0x3C`, custom zero-dependency driver (`oled.rs`) |
+| **Capacitive Touch (TTP223)** | `GPIO7` | Active-HIGH with internal pull-down (`touch.rs`) |
+| **USB Serial / JTAG** | `GPIO18` (D-), `GPIO19` (D+) | Flashing, monitoring, and ASCII CLI (`S1`, `T1`, `W1`) |
+| **Power** | `5V / VIN` + `GND` | Verified 5 V supply, common ground with LED driver board |
+
+> See [`AGENT.md`](AGENT.md) for board-modification and electrical safety checks before energizing PWM outputs.
+
+---
+
+## Control Interface (PWA)
+
+The ESP32-C3 firmware serves and pairs with a lightweight **116 KB Svelte 5 PWA** (`pwa/`) for manual dimming, color temperature tuning (`Cool daylight` ↔ `Warm amber`), 12-window daily schedules, Fajr sunrise alarm, and time sync:
+
+<p align="center">
+  <img src="docs/linkedin/pwa-screenshot-mobile.png" alt="MyLamp PWA Interface" width="380" />
+</p>
 
 ---
 
@@ -38,31 +64,17 @@ Originally prototyped in C with **ESP-IDF v6.1.1** (`old_framework/`), the firmw
 
 ---
 
-## Why Rust + Embassy Supercharges AI-Assisted Development
+## Why Rust + Embassy Saves AI Tokens & Cuts Dev Time
 
 ![Why Rust + Embassy Saves AI Tokens & Cuts Dev Time](docs/linkedin/03-rust-ai-dev-token-savings.png)
 
 1. **60× Less Context Noise:** A 58-line `Cargo.toml` and small, self-contained modules (`oled.rs`, `touch.rs`, `schedule.rs`, `record.rs`) keep LLM context windows clean instead of feeding thousands of lines of `sdkconfig`, Kconfig, and C header trees.
 2. **Compiler as Free QA:** The borrow checker, `clippy -D warnings`, and `deny(unwrap_used)` catch memory, concurrency, and overflow bugs in a single compile pass — avoiding token-heavy debug loops over FreeRTOS stack overflows or CMake errors.
-3. **Instant Host Verification:** Hardware-independent core logic (`lib.rs`, `schedule.rs`, `settings.rs`, `touch.rs`, `tls13.rs`) runs `cargo test` on the host in milliseconds without flashing hardware.
+3. **Instant Host Verification:** Hardware-independent core logic runs `cargo test` on the host in milliseconds without flashing hardware.
 
 ---
 
-## Hardware Pinout (ESP32-C3)
-
-| Peripheral | GPIO | Notes |
-| :--- | :--- | :--- |
-| **Cool White (CW) LED PWM** | `GPIO0` | 25 kHz, 10-bit LEDC Channel 0 |
-| **Warm White (WW) LED PWM** | `GPIO1` | 25 kHz, 10-bit LEDC Channel 1 |
-| **0.42" 72×40 SSD1306 OLED** | `GPIO5` (SDA), `GPIO6` (SCL) | I2C address `0x3C`, custom zero-dependency driver |
-| **Capacitive Touch (TTP223)** | `GPIO7` | Active-HIGH tap/hold override & Fajr alarm dismiss |
-| **USB Serial / JTAG** | `GPIO18`, `GPIO19` | Flashing, monitoring, and ASCII CLI (`S1`, `T1`, `W1`) |
-
-> See [`AGENT.md`](AGENT.md) for detailed board-modification and electrical safety notes before energizing PWM outputs.
-
----
-
-## Quick Start
+## Quick Start (Embedded Rust)
 
 ### 1. Generate Local TLS 1.3 Certificates
 
@@ -72,7 +84,7 @@ Private keys and certificates are excluded from version control (`/keys/`). Gene
 ./tools/gen-tls-certs.sh 192.168.1.234
 ```
 
-### 2. Run Host Unit Tests & Build Rust Firmware
+### 2. Run Host Unit Tests & Lints
 
 ```sh
 cd firmware/rust
@@ -80,58 +92,39 @@ cd firmware/rust
 # Run hardware-independent unit tests on host (ms)
 cargo test --locked --lib --target "$(rustc -vV | sed -n 's/^host: //p')"
 
-# Build release firmware for ESP32-C3 (RISC-V)
-cargo build --release --locked
+# Check formatting & strict Clippy lints
+cargo fmt --check
+cargo clippy --release --locked -- -D warnings
 ```
 
-### 3. Build & Package the Svelte PWA
-
-```sh
-npm --prefix pwa ci
-make -C pwa package
-```
-
-To embed the packaged UI into the Rust firmware:
+### 3. Build Release Firmware for ESP32-C3 (RISC-V)
 
 ```sh
 cd firmware/rust
-export MYLAMP_UI="$PWD/../../pwa/dist/mylamp-ui.tar"
-cargo build --release --locked --features web
-```
-
-### 4. Cloudflare Worker (Optional Edge Discovery & Athan Proxy)
-
-```sh
-cd worker
-npm ci
-npm run dev
+cargo build --release --locked
 ```
 
 ---
 
-## Repository Structure
+## Firmware Module Layout
 
 ```text
-mylamp/
-├── firmware/rust/       # Pure-Rust #![no_std] + Embassy ESP32-C3 firmware
-│   ├── src/
-│   │   ├── main.rs      # Hardware init, PWM loop, OLED, touch & USB CLI
-│   │   ├── net.rs       # Wi-Fi (AP/STA), HTTP/HTTPS server, mDNS, NTP, OTA
-│   │   ├── tls13.rs     # Zero-heap pure-Rust RFC 8446 TLS 1.3 engine
-│   │   ├── tls.rs       # Async TCP wrapper for TLS 1.3
-│   │   ├── oled.rs      # Zero-dependency SSD1306 72×40 I2C driver
-│   │   ├── touch.rs     # Capacitive touch state machine
-│   │   ├── schedule.rs  # Daily 12-window schedule & overnight wrap math
-│   │   ├── settings.rs  # Compact flash settings payload
-│   │   ├── record.rs    # Dual-sector alternating CRC32 snapshot logic
-│   │   └── storage.rs   # Flash persistence & OTA confirmation
-│   └── Cargo.toml       # 58-line workspace & strict clippy lints
-├── pwa/                 # Svelte 5 + Vite Progressive Web App
-├── setup/               # Zero-dependency AP Wi-Fi setup page
-├── worker/              # Cloudflare Worker (LAN beacon + Athan proxy)
-├── old_framework/       # Legacy ESP-IDF v6.1.1 C firmware
-├── tools/               # TLS cert generator & ESP32 MCP helper scripts
-└── docs/linkedin/       # 4K architecture & benchmark infographics + PDF carousel
+firmware/rust/
+├── Cargo.toml           # 58-line manifest, LTO="fat", strict Clippy lints
+├── partitions.csv       # 4 MiB flash layout (A/B OTA + dual-sector settings)
+├── rust-toolchain.toml  # Pinned RISC-V toolchain (riscv32imc-unknown-none-elf)
+└── src/
+    ├── main.rs          # Hardware init, 25 kHz PWM loop, OLED, touch & USB CLI
+    ├── lib.rs           # Hardware-independent core & PWM math (host-tested)
+    ├── net.rs           # Wi-Fi (AP/STA), HTTP/HTTPS server, mDNS, NTP, A/B OTA
+    ├── tls13.rs         # Zero-heap pure-Rust RFC 8446 TLS 1.3 engine
+    ├── tls.rs           # Async TCP wrapper for TLS 1.3
+    ├── oled.rs          # Zero-dependency SSD1306 72×40 I2C driver
+    ├── touch.rs         # Capacitive touch state machine
+    ├── schedule.rs      # Daily 12-window schedule & overnight wrap math
+    ├── settings.rs      # Compact flash settings payload + unit tests
+    ├── record.rs        # Dual-sector alternating CRC32 snapshot logic
+    └── storage.rs       # Flash persistence & OTA boot confirmation
 ```
 
 ---

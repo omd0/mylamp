@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, initial-scale=1.0" />
+<title>MyLamp — ESP32-C3 Hardware Wiring &amp; Pinout</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #F8FAFC;
+    color: #0F172A;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  .canvas {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    padding: 54px 72px 46px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background-color: #F8FAFC;
+    background-image:
+      radial-gradient(circle at 15% 22%, rgba(234, 88, 12, 0.06), transparent 40%),
+      radial-gradient(circle at 85% 24%, rgba(2, 132, 199, 0.06), transparent 42%),
+      radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.05), transparent 42%),
+      radial-gradient(#CBD5E1 1.1px, transparent 1.1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
+  }
+
+  .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: #ECFDF5;
+    border: 1px solid #6EE7B7;
+    color: #047857;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .eyebrow .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #059669;
+  }
+
+  h1 {
+    font-size: 50px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    color: #0F172A;
+  }
+
+  .subtitle {
+    margin-top: 10px;
+    font-size: 20px;
+    color: #475569;
+  }
+
+  .badge-top {
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0F172A;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+
+  /* Wiring Stage */
+  .stage {
+    position: relative;
+    flex: 1;
+    margin: 26px 0 20px;
+    display: grid;
+    grid-template-columns: 500px 440px 1fr;
+    gap: 64px;
+    align-items: center;
+  }
+
+  .wires {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .col {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .node {
+    border-radius: 18px;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    padding: 20px 22px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+  }
+
+  .node-orange { border-color: #FDBA74; }
+  .node-amber  { border-color: #FCD34D; }
+  .node-cyan   { border-color: #7DD3FC; }
+  .node-violet { border-color: #C4B5FD; }
+  .node-emerald{ border-color: #6EE7B7; }
+  .node-slate  { border-color: #CBD5E1; }
+
+  .node-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .node-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: #0F172A;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .dot-tag {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .pin-chip {
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .pc-orange { background: #FFF7ED; color: #C2410C; border: 1px solid #FDBA74; }
+  .pc-amber  { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+  .pc-cyan   { background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; }
+  .pc-violet { background: #EDE9FE; color: #6D28D9; border: 1px solid #DDD6FE; }
+  .pc-emerald{ background: #ECFDF5; color: #047857; border: 1px solid #6EE7B7; }
+  .pc-red    { background: #FFF1F2; color: #BE123C; border: 1px solid #FECDD3; }
+
+  .node-desc {
+    font-size: 14.5px;
+    color: #475569;
+    line-height: 1.45;
+  }
+
+  /* Center MCU Board */
+  .mcu {
+    position: relative;
+    z-index: 3;
+    border-radius: 26px;
+    background: #FFFFFF;
+    border: 2px solid #0F172A;
+    padding: 26px 24px;
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.10);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .mcu-top {
+    text-align: center;
+    padding-bottom: 14px;
+    border-bottom: 1.5px solid #E2E8F0;
+  }
+
+  .mcu-chip {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 8px;
+    background: #0F172A;
+    color: #F8FAFC;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+
+  .mcu-name {
+    font-size: 26px;
+    font-weight: 800;
+    color: #0F172A;
+    letter-spacing: -0.02em;
+  }
+
+  .mcu-sub {
+    font-size: 13.5px;
+    color: #64748B;
+    margin-top: 3px;
+  }
+
+  .oled-preview {
+    margin: 0 auto;
+    width: 170px;
+    height: 76px;
+    border-radius: 10px;
+    background: #0F172A;
+    border: 2px solid #334155;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #38BDF8;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .oled-preview span { font-size: 10.5px; color: #94A3B8; margin-top: 3px; }
+
+  .pin-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 18px;
+    margin-top: 4px;
+  }
+
+  .pin-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .pin-row.left { border-left: 4px solid #EA580C; }
+  .pin-row.left-amber { border-left: 4px solid #D97706; }
+  .pin-row.left-red { border-left: 4px solid #E11D48; }
+  .pin-row.left-slate { border-left: 4px solid #475569; }
+  .pin-row.right-cyan { border-right: 4px solid #0284C7; }
+  .pin-row.right-violet { border-right: 4px solid #7C3AED; }
+  .pin-row.right-emerald { border-right: 4px solid #059669; }
+
+  .pin-fn { font-size: 11.5px; color: #64748B; font-weight: 600; }
+
+  /* Safety Banner */
+  .safety {
+    border-radius: 16px;
+    padding: 16px 24px;
+    background: #FFFBEB;
+    border: 1.5px solid #FCD34D;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+  }
+
+  .safety-text {
+    font-size: 15.5px;
+    color: #78350F;
+    font-weight: 600;
+  }
+  .safety-text strong { color: #92400E; font-weight: 800; }
+
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 14px;
+    border-top: 1px solid #E2E8F0;
+    font-size: 14px;
+    color: #64748B;
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div>
+      <div class="eyebrow"><span class="dot"></span> Hardware Pinout &amp; Wiring</div>
+      <h1>ESP32-C3 Lamp Wiring &amp; Pin Mapping</h1>
+      <div class="subtitle">Dual-channel 25 kHz MOSFET PWM, onboard I2C OLED, capacitive touch sensor, and USB-JTAG</div>
+    </div>
+    <div class="badge-top mono">ESP32-C3 OLED • 4 MB Flash</div>
+  </header>
+
+  <!-- WIRING STAGE -->
+  <main class="stage">
+    <!-- Crisp Orthogonal Wires -->
+    <svg class="wires" viewBox="0 0 1776 680" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Left side wires: nodes (x=500) -> MCU (x=564) -->
+      <path d="M 500 182 L 564 182" stroke="#EA580C" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="500" cy="182" r="5" fill="#EA580C"/><circle cx="564" cy="182" r="5" fill="#EA580C"/>
+
+      <path d="M 500 340 L 564 340" stroke="#D97706" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="500" cy="340" r="5" fill="#D97706"/><circle cx="564" cy="340" r="5" fill="#D97706"/>
+
+      <path d="M 500 498 L 564 498" stroke="#E11D48" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="500" cy="498" r="5" fill="#E11D48"/><circle cx="564" cy="498" r="5" fill="#E11D48"/>
+
+      <!-- Right side wires: MCU (x=1004) -> nodes (x=1068) -->
+      <path d="M 1004 182 L 1068 182" stroke="#0284C7" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="1004" cy="182" r="5" fill="#0284C7"/><circle cx="1068" cy="182" r="5" fill="#0284C7"/>
+
+      <path d="M 1004 340 L 1068 340" stroke="#7C3AED" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="1004" cy="340" r="5" fill="#7C3AED"/><circle cx="1068" cy="340" r="5" fill="#7C3AED"/>
+
+      <path d="M 1004 498 L 1068 498" stroke="#059669" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="1004" cy="498" r="5" fill="#059669"/><circle cx="1068" cy="498" r="5" fill="#059669"/>
+    </svg>
+
+    <!-- LEFT COLUMN: LED DRIVERS & POWER -->
+    <div class="col">
+      <div class="node node-orange">
+        <div class="node-head">
+          <div class="node-title"><span class="dot-tag" style="background:#EA580C;"></span>Cool White (CW) LED Stage</div>
+          <span class="pin-chip pc-orange mono">GPIO0 → R7</span>
+        </div>
+        <div class="node-desc">
+          25 kHz, 10-bit LEDC Channel 0 driving the cool-white MOSFET gate network (moved from GPIO5 to GPIO0). Keep gate pull-downs &amp; 6R2 resistors intact.
+        </div>
+      </div>
+
+      <div class="node node-amber">
+        <div class="node-head">
+          <div class="node-title"><span class="dot-tag" style="background:#D97706;"></span>Warm White (WW) LED Stage</div>
+          <span class="pin-chip pc-amber mono">GPIO1 → R8</span>
+        </div>
+        <div class="node-desc">
+          25 kHz, 10-bit LEDC Channel 1 driving the warm-white MOSFET gate network (moved from GPIO4 to GPIO1). Starts dark on reset.
+        </div>
+      </div>
+
+      <div class="node node-slate">
+        <div class="node-head">
+          <div class="node-title"><span class="dot-tag" style="background:#E11D48;"></span>5 V Power &amp; Common Ground</div>
+          <span class="pin-chip pc-red mono">5V / VIN + GND</span>
+        </div>
+        <div class="node-desc">
+          Feed verified 5 V only to VIN/5V (never a GPIO). Share common GND with the LED driver board &amp; LED+ rail. Avoid backfeeding USB.
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER: ESP32-C3 BOARD -->
+    <div class="mcu">
+      <div class="mcu-top">
+        <div class="mcu-chip mono">RISC-V • 160 MHz</div>
+        <div class="mcu-name">ESP32-C3 OLED</div>
+        <div class="mcu-sub mono">U1 Removed • Bare-Metal Rust</div>
+      </div>
+
+      <div class="oled-preview mono">
+        192.168.1.234
+        <span>0.42" 72×40 SSD1306</span>
+      </div>
+
+      <div class="pin-grid mono">
+        <div class="pin-row left"><span>GPIO0</span><span class="pin-fn">CW PWM</span></div>
+        <div class="pin-row right-cyan"><span class="pin-fn">OLED SDA</span><span>GPIO5</span></div>
+
+        <div class="pin-row left-amber"><span>GPIO1</span><span class="pin-fn">WW PWM</span></div>
+        <div class="pin-row right-cyan"><span class="pin-fn">OLED SCL</span><span>GPIO6</span></div>
+
+        <div class="pin-row left-red"><span>5V / VIN</span><span class="pin-fn">Power</span></div>
+        <div class="pin-row right-violet"><span class="pin-fn">Touch IN</span><span>GPIO7</span></div>
+
+        <div class="pin-row left-slate"><span>GND</span><span class="pin-fn">Common</span></div>
+        <div class="pin-row right-emerald"><span class="pin-fn">USB D-/D+</span><span>GPIO18/19</span></div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: PERIPHERALS -->
+    <div class="col">
+      <div class="node node-cyan">
+        <div class="node-head">
+          <div class="node-title"><span class="dot-tag" style="background:#0284C7;"></span>Onboard 0.42" SSD1306 OLED</div>
+          <span class="pin-chip pc-cyan mono">I2C • GPIO5 / GPIO6</span>
+        </div>
+        <div class="node-desc">
+          72×40 monochrome display at I2C address <code class="mono" style="color:#0369A1; font-weight:700;">0x3C</code> (column offset 28). Shows IP address on boot/connect using custom zero-dependency driver (<code class="mono">oled.rs</code>).
+        </div>
+      </div>
+
+      <div class="node node-violet">
+        <div class="node-head">
+          <div class="node-title"><span class="dot-tag" style="background:#7C3AED;"></span>Capacitive Touch (TTP223)</div>
+          <span class="pin-chip pc-violet mono">GPIO7 • Pull-Down</span>
+        </div>
+        <div class="node-desc">
+          External 3-pin Active-HIGH touch module (3.3 V, GND, I/O → GPIO7). Handles tap toggle, hold dimming override, and Fajr alarm dismiss (<code class="mono">touch.rs</code>).
+        </div>
+      </div>
+
+      <div class="node node-emerald">
+        <div class="node-head">
+          <div class="node-title"><span class="dot-tag" style="background:#059669;"></span>USB Serial / JTAG Interface</div>
+          <span class="pin-chip pc-emerald mono">GPIO18 / GPIO19</span>
+        </div>
+        <div class="node-desc">
+          Native ESP32-C3 USB Serial/JTAG (<code class="mono">/dev/ttyACM0</code>) for flashing, serial monitoring, and ASCII CLI commands (<code class="mono">S1</code>, <code class="mono">T1</code>, <code class="mono">W1</code>).
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- SAFETY CALLOUT -->
+  <div class="safety">
+    <div class="safety-text">
+      <strong>Hardware Safety Notes:</strong> Disconnect GPIO3 wire and leave GPIO4 unused (previously read HIGH at zero duty). Keep MOSFET gate pull-downs intact so outputs stay dark during reset.
+    </div>
+    <span class="pin-chip pc-amber mono" style="font-size:13px; white-space:nowrap;">VERIFIED WIRING</span>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="footer mono">
+    <span>MyLamp Hardware Wiring • Reference: AGENT.md &amp; firmware/rust/src/main.rs</span>
+    <span>ESP32-C3 • 25 kHz PWM • I2C OLED • TTP223 Touch</span>
+  </footer>
+
+</div>
+</body>
+</html>
